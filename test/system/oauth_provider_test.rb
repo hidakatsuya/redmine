@@ -119,14 +119,14 @@ class OauthProviderSystemTest < ApplicationSystemTestCase
       response = Net::HTTP.start(uri.hostname, uri.port) {|http| http.request(req) }
       assert_equal "403", response.code
     end
+  end
 
-    def test_oauth_authorize_with_rest_api_disabled_should_render_403
-      with_settings rest_api_enabled: 0 do
-        log_user 'admin', 'admin'
-        visit '/oauth/authorize'
+  def test_oauth_authorize_with_rest_api_disabled_should_render_403
+    with_settings rest_api_enabled: 0 do
+      log_user 'admin', 'admin'
+      visit '/oauth/authorize'
 
-        assert_text "You are not authorized to access this page."
-      end
+      assert_text "You are not authorized to access this page."
     end
   end
 

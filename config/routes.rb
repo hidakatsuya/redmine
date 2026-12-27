@@ -20,6 +20,7 @@
 Rails.application.routes.draw do
   use_doorkeeper do
     controllers :applications => 'oauth2_applications'
+    skip_controllers :metadata
   end
 
   root :to => 'welcome#index'
