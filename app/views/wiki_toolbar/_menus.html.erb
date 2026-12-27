@@ -1,28 +1,54 @@
 <% languages = User.current.pref.toolbar_language_options.to_s.split(',') %>
-<% cache ['wiki_toolbar_menus', languages] do %>
+<% macros = Redmine::WikiToolbar.macros %>
+<% cache ['wiki_toolbar_menus', languages, macros] do %>
   <template data-wiki-toolbar-menu="precode">
-    <ul class="jstMenu" role="menu" data-action="click->wiki-toolbar#closeMenu keydown.esc->wiki-toolbar#closeMenu">
+    <ul class="wiki-toolbar-menu jstMenu dropdown-content" role="menu" popover="auto"
+        data-action="click->wiki-toolbar#closeMenu keydown->wiki-toolbar#navigateMenu">
       <% languages.each do |lang| %>
         <li role="none">
-          <%= tag.button lang, type: 'button', role: 'menuitem',
+          <%= tag.button lang, type: 'button', class: 'dropdown-item', role: 'menuitem', tabindex: -1,
                          data: {action: 'wiki-toolbar#insertPrecode', wiki_toolbar_lang_param: lang} %>
         </li>
       <% end %>
     </ul>
   </template>
   <template data-wiki-toolbar-menu="table">
-    <table class="table-generator" role="grid"
-           data-action="click->wiki-toolbar#closeMenu keydown.esc->wiki-toolbar#closeMenu mouseover->wiki-toolbar#highlightTable focusin->wiki-toolbar#highlightTable">
+    <table class="table-generator dropdown-content" role="grid" popover="auto"
+           data-action="click->wiki-toolbar#closeMenu keydown->wiki-toolbar#navigateMenu mouseover->wiki-toolbar#highlightTable focusin->wiki-toolbar#highlightTable">
       <% 1.upto(Redmine::WikiToolbar::TABLE_MENU_ROWS) do |row| %>
         <tr>
           <% 1.upto(Redmine::WikiToolbar::TABLE_MENU_COLS) do |col| %>
             <td>
-              <%= tag.button type: 'button', title: "#{col}×#{row}", aria: {label: "#{col}×#{row}"},
+              <%= tag.button type: 'button', title: "#{col}×#{row}", aria: {label: "#{col}×#{row}"}, tabindex: -1,
                              data: {action: 'wiki-toolbar#insertTable', wiki_toolbar_cols_param: col, wiki_toolbar_rows_param: row} %>
             </td>
           <% end %>
         </tr>
       <% end %>
     </table>
+  </template>
+  <template data-wiki-toolbar-menu="macro">
+    <ul class="wiki-toolbar-menu wiki-toolbar-macro-menu jstMenu dropdown-content" role="menu" popover="auto"
+        data-action="click->wiki-toolbar#closeMenu keydown->wiki-toolbar#navigateMenu">
+      <% macros.each do |macro| %>
+        <li role="none">
+          <%= tag.button type: 'button', class: 'dropdown-item', role: 'menuitem', tabindex: -1,
+                         title: macro[:description].presence,
+                         data: {
+                           action: 'wiki-toolbar#insertMacro',
+                           wiki_toolbar_name_param: macro[:name],
+                           wiki_toolbar_args_param: macro[:has_args],
+                           wiki_toolbar_block_param: macro[:block]
+                         } do %>
+            <span class="macro-signature">
+              <strong class="macro-name"><%= macro[:name] %></strong><% if macro[:args].present? %><span class="macro-args">(<%= macro[:args] %>)</span><% end %>
+            </span>
+            <% if macro[:summary].present? %>
+              <span class="macro-description"><%= macro[:summary] %></span>
+            <% end %>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
   </template>
 <% end %>

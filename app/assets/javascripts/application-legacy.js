@@ -43,6 +43,12 @@ function toggleRowGroup(el) {
   }
 }
 
+function setExpanded(expander, expanded) {
+  expander.classList.toggle('icon-expanded', expanded);
+  expander.classList.toggle('icon-collapsed', !expanded);
+  toggleExpandCollapseIcon(expander);
+}
+
 function toggleExpandCollapseIcon(el) {
   const svg = el.getElementsByTagName('svg').item(0)
 
@@ -81,9 +87,7 @@ function collapseAllRowGroups(el) {
   tbody.children('tr').each(function(index) {
     if ($(this).hasClass('group')) {
       $(this).removeClass('open');
-      var expander = $(this).find('.expander');
-      expander.switchClass('icon-expanded', 'icon-collapsed');
-      toggleExpandCollapseIcon(expander[0]);
+      setExpanded(this.querySelector('.expander'), false);
     } else {
       $(this).hide();
     }
@@ -95,9 +99,7 @@ function expandAllRowGroups(el) {
   tbody.children('tr').each(function(index) {
     if ($(this).hasClass('group')) {
       $(this).addClass('open');
-      var expander = $(this).find('.expander');
-      expander.switchClass('icon-collapsed', 'icon-expanded');
-      toggleExpandCollapseIcon(expander[0]);
+      setExpanded(this.querySelector('.expander'), true);
     } else {
       $(this).show();
     }
@@ -268,8 +270,8 @@ function buildFilterRow(field, operator, values) {
       ' <span style="display:none;"><input type="date" name="v['+field+'][]" id="values_'+fieldId+'_2" size="10" class="value date_value" /></span>' +
       ' <span style="display:none;"><input type="text" name="v['+field+'][]" id="values_'+fieldId+'" size="3" class="value" /> '+labelDayPlural+'</span>'
     );
-    $('#values_'+fieldId+'_1').val(values[0]).datepickerFallback(datepickerOptions);
-    $('#values_'+fieldId+'_2').val(values[1]).datepickerFallback(datepickerOptions);
+    $('#values_'+fieldId+'_1').val(values[0]);
+    $('#values_'+fieldId+'_2').val(values[1]);
     $('#values_'+fieldId).val(values[0]);
     break;
   case "string":
@@ -555,32 +557,57 @@ function setPredecessorFieldsVisibility() {
   }
 }
 
+// Opens the element in a modal dialog. The title defaults to the text of the
+// h3.title element inside it.
 function showModal(id, width, title) {
-  var el = $('#'+id).first();
-  if (el.length === 0 || el.is(':visible')) {return;}
-  if (!title) title = el.find('h3.title').text();
-  // moves existing modals behind the transparent background
-  $(".modal").css('zIndex',99);
-  el.dialog({
-    width: width,
-    modal: true,
-    resizable: false,
-    dialogClass: 'modal',
-    title: title
-  }).on('dialogclose', function(){
-    $(".modal").css('zIndex',101);
-  });
-  el.find("input[type=text], input[type=submit]").first().focus();
+  const element = document.getElementById(id);
+  if (!element) return;
+
+  const parent = element.parentElement;
+  const dialog = parent.matches('dialog.modal') ? parent : createModalDialog(element);
+  if (dialog.open) return;
+
+  dialog.querySelector('.modal-title').textContent = title || element.querySelector('h3.title')?.textContent || '';
+  dialog.style.inlineSize = typeof width === 'number' ? `${width}px` : (width || '');
+  element.style.display = 'block';
+  dialog.showModal();
+  element.querySelector('input[type=text], input[type=submit]')?.focus();
 }
 
+function createModalDialog(element) {
+  // Remove the previous dialog if the element was rendered again
+  document.querySelector(`dialog.modal > #${CSS.escape(element.id)}`)?.parentElement.remove();
+
+  const dialog = document.createElement('dialog');
+  dialog.className = 'modal';
+  dialog.setAttribute('aria-labelledby', `${element.id}-modal-title`);
+
+  const header = document.createElement('div');
+  header.className = 'modal-header';
+  const title = document.createElement('span');
+  title.className = 'modal-title';
+  title.id = `${element.id}-modal-title`;
+  const close = document.createElement('button');
+  close.type = 'button';
+  close.className = 'modal-close';
+  close.setAttribute('aria-label', 'Close');
+  close.append(createSVGIcon('close'));
+  close.addEventListener('click', () => dialog.close());
+  header.append(title, close);
+
+  element.classList.add('modal-content');
+  dialog.append(header, element);
+  document.body.append(dialog);
+  return dialog;
+}
+
+// Closes the modal dialog that contains el (an element, a jQuery object or a
+// selector), or the one of #ajax-modal
 function hideModal(el) {
-  var modal;
-  if (el) {
-    modal = $(el).parents('.ui-dialog-content');
-  } else {
-    modal = $('#ajax-modal');
-  }
-  modal.dialog("close");
+  let element = el || document.getElementById('ajax-modal');
+  if (typeof element === 'string') element = document.querySelector(element);
+  if (element?.jquery) element = element[0];
+  element?.closest('dialog.modal')?.close();
 }
 
 function collapseScmEntry(id) {
@@ -610,18 +637,16 @@ function scmEntryClick(id, url) {
 
     if (el.hasClass('open')) {
         collapseScmEntry(id);
-        el.find('.expander').switchClass('icon-expanded', 'icon-collapsed');
+        setExpanded(expander[0], false);
         el.addClass('collapsed');
         updateSVGIcon(folder[0], 'folder')
-        toggleExpandCollapseIcon(expander[0]);
 
         return false;
     } else if (el.hasClass('loaded')) {
         expandScmEntry(id);
-        el.find('.expander').switchClass('icon-collapsed', 'icon-expanded');
+        setExpanded(expander[0], true);
         el.removeClass('collapsed');
         updateSVGIcon(folder[0], 'folder-open')
-        toggleExpandCollapseIcon(expander[0]);
 
         return false;
     }
@@ -634,9 +659,8 @@ function scmEntryClick(id, url) {
       success: function(data) {
         el.after(data);
         el.addClass('open').addClass('loaded').removeClass('loading');
-        el.find('.expander').switchClass('icon-collapsed', 'icon-expanded');
+        setExpanded(expander[0], true);
         updateSVGIcon(folder[0], 'folder-open')
-        toggleExpandCollapseIcon(expander[0]);
       }
     });
     return true;
@@ -744,57 +768,41 @@ function updateBulkEditFrom(url) {
   });
 }
 
-function observeAutocompleteField(fieldId, url, options) {
-  $(document).ready(function() {
-    $('#'+fieldId).autocomplete($.extend({
-      source: url,
-      minLength: 2,
-      position: {collision: "flipfit"},
-      search: function(){$('#'+fieldId).addClass('ajax-loading');},
-      response: function(){$('#'+fieldId).removeClass('ajax-loading');}
-    }, options));
-    $('#'+fieldId).addClass('autocomplete');
-  });
+// Kept for plugins. Views use the autocomplete Stimulus controller directly.
+// Only a URL source and the select callback of the former jQuery UI options
+// are supported.
+function observeAutocompleteField(fieldId, url, options, multiple) {
+  const name = multiple ? 'multipleAutocompleteField' : 'observeAutocompleteField';
+  console.warn(`${name} is deprecated and will be removed in Redmine 8.0. Use the autocomplete Stimulus controller instead.`);
+  const setup = () => {
+    const field = document.getElementById(fieldId);
+    if (!field) return;
+
+    if (typeof url !== 'string') {
+      console.warn(`${name}: only a URL is supported as the source of #${fieldId}`);
+      return;
+    }
+    const select = options?.select;
+    if (select) {
+      field.addEventListener('autocomplete:select', (event) => {
+        if (select.call(field, event, {item: event.detail.item}) === false) {
+          event.preventDefault();
+        }
+      });
+    }
+    field.dataset.autocompleteUrlValue = url;
+    if (multiple) field.dataset.autocompleteMultipleValue = 'true';
+    field.dataset.controller = `${field.dataset.controller || ''} autocomplete`.trim();
+  };
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', setup);
+  } else {
+    setup();
+  }
 }
 
 function multipleAutocompleteField(fieldId, url, options) {
-  function split(val) {
-    return val.split(/,\s*/);
-  }
-
-  function extractLast(term) {
-    return split(term).pop();
-  }
-
-  $(document).ready(function () {
-    $('#' + fieldId).autocomplete($.extend({
-      source: function (request, response) {
-        $.getJSON(url, {
-          term: extractLast(request.term)
-        }, response);
-      },
-      minLength: 2,
-      position: {collision: "flipfit"},
-      search: function () {
-        $('#' + fieldId).addClass('ajax-loading');
-      },
-      response: function () {
-        $('#' + fieldId).removeClass('ajax-loading');
-      },
-      select: function (event, ui) {
-        var terms = split(this.value);
-        // remove the current input
-        terms.pop();
-        // add the selected item
-        terms.push(ui.item.value);
-        // add placeholder to get the comma-and-space at the end
-        terms.push("");
-        this.value = terms.join(", ");
-        return false;
-      }
-    }, options));
-    $('#' + fieldId).addClass('autocomplete');
-  });
+  observeAutocompleteField(fieldId, url, options, true);
 }
 
 function observeSearchfield(fieldId, targetId, url, options) {
@@ -967,92 +975,22 @@ $(document).ready(function(){
   });
 });
 
-function beforeShowDatePicker(input, inst) {
-  var default_date = null;
-  switch ($(input).attr("id")) {
-    case "issue_start_date" :
-      if ($("#issue_due_date").length > 0) {
-        default_date = $("#issue_due_date").val();
-      }
-      break;
-    case "issue_due_date" :
-      if ($("#issue_start_date").length > 0) {
-        var start_date = $("#issue_start_date").val();
-        if (start_date != "") {
-          start_date = new Date(Date.parse(start_date));
-          if (start_date > new Date()) {
-            default_date = $("#issue_start_date").val();
-          }
-        }
-      }
-      break;
+// Kept for plugins. Views use the sortable Stimulus controller directly.
+// Only the items and handle options of the former jQuery UI sortable options are supported.
+$.fn.positionedItems = function(sortableOptions, options) {
+  console.warn('positionedItems is deprecated and will be removed in Redmine 8.0. Use the sortable Stimulus controller instead.');
+  const {items, handle, ...unsupported} = sortableOptions || {};
+  if (Object.keys(unsupported).length > 0) {
+    console.warn(`positionedItems: unsupported options are ignored: ${Object.keys(unsupported).join(', ')}`);
   }
-  $(input).datepickerFallback("option", "defaultDate", default_date);
-}
-
-// Workaround for a performance regression in jQuery UI 1.12+ that makes
-// sortable initialization quadratic in the number of items
-// (https://github.com/jquery/jquery-ui/issues/2062). In Redmine, this can
-// freeze Chromium-based browsers on long lists such as custom field
-// enumerations (https://www.redmine.org/issues/44372).
-//
-// Collects all handles first and calls _removeClass and _addClass once each,
-// avoiding the quadratic cost while keeping widget class tracking intact.
-// Remove this override once this is fixed upstream.
-if ($.ui && $.ui.sortable) {
-  $.ui.sortable.prototype._setHandleClassName = function() {
-    var handles = [];
-    this._removeClass(
-      this.element.find(".ui-sortable-handle"),
-      "ui-sortable-handle"
-    );
-    $.each(this.items, function() {
-      var handle = this.instance.options.handle;
-      $.merge(handles, (handle ? this.item.find(handle) : this.item).get());
-    });
-    this._addClass($(handles), "ui-sortable-handle");
-  };
-}
-
-(function($){
-  $.fn.positionedItems = function(sortableOptions, options){
-    var settings = $.extend({
-      firstPosition: 1
-    }, options );
-
-    return this.sortable($.extend({
-      axis: 'y',
-      handle: ".sort-handle",
-      helper: function(event, ui){
-        ui.children('td').each(function(){
-          $(this).width($(this).width());
-        });
-        return ui;
-      },
-      update: function(event, ui) {
-        var sortable = $(this);
-        var handle = ui.item.find(".sort-handle").addClass("ajax-loading");
-        var url = handle.data("reorder-url");
-        var param = handle.data("reorder-param");
-        var data = {};
-        data[param] = {position: ui.item.index() + settings['firstPosition']};
-        $.ajax({
-          url: url,
-          type: 'put',
-          dataType: 'script',
-          data: data,
-          error: function(jqXHR, textStatus, errorThrown){
-            alert(jqXHR.status);
-            sortable.sortable("cancel");
-          },
-          complete: function(jqXHR, textStatus, errorThrown){
-            handle.removeClass("ajax-loading");
-          }
-        });
-      },
-    }, sortableOptions));
+  for (const element of this) {
+    if (items) element.dataset.sortableItemsValue = items;
+    if (handle) element.dataset.sortableHandleValue = handle;
+    if (options?.firstPosition !== undefined) element.dataset.sortableFirstPositionValue = options.firstPosition;
+    element.dataset.controller = `${element.dataset.controller || ''} sortable`.trim();
   }
-}( jQuery ));
+  return this;
+};
 
 var warnLeavingUnsavedMessage;
 function warnLeavingUnsaved(message) {
@@ -1141,6 +1079,14 @@ function hideOnLoad() {
   $('.hol').hide();
 }
 
+// Briefly highlights an element added or updated by an Ajax response
+function highlightElement(element) {
+  if (!element) return;
+
+  element.addEventListener('animationend', () => element.classList.remove('highlight-fade'), { once: true });
+  element.classList.add('highlight-fade');
+}
+
 function addFormObserversForDoubleSubmit() {
   $('form[method=post]').each(function() {
     if (!$(this).hasClass('multiple-submit')) {
@@ -1197,32 +1143,6 @@ function toggleNewObjectDropdown() {
     dropdown.addClass('visible');
   }
 }
-
-(function ( $ ) {
-
-  // detect if native date input is supported
-  var nativeDateInputSupported = true;
-
-  var input = document.createElement('input');
-  input.setAttribute('type','date');
-  if (input.type === 'text') {
-    nativeDateInputSupported = false;
-  }
-
-  var notADateValue = 'not-a-date';
-  input.setAttribute('value', notADateValue);
-  if (input.value === notADateValue) {
-    nativeDateInputSupported = false;
-  }
-
-  $.fn.datepickerFallback = function( options ) {
-    if (nativeDateInputSupported) {
-      return this;
-    } else {
-      return this.datepicker( options );
-    }
-  };
-}( jQuery ));
 
 $(document).ready(function(){
   $('#content').on('change', 'input[data-disables], input[data-enables], input[data-shows]', toggleDisabledOnChange);
@@ -1289,22 +1209,6 @@ function setupWikiTableSortableHeader() {
     }
   });
 }
-
-function setupHoverTooltips(container) {
-  $(container || 'body').find("[title]:not(.no-tooltip)").tooltip({
-    show: {
-      delay: 400
-    },
-    position: {
-      my: "center bottom-5",
-      at: "center top"
-    }
-  });
-}
-function removeHoverTooltips(container) {
-  $(container || 'body').find("[title]:not(.no-tooltip)").tooltip('destroy')
-}
-$(function() { setupHoverTooltips(); });
 
 function inlineAutoComplete(element) {
     'use strict';

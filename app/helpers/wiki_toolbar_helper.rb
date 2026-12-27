@@ -33,17 +33,30 @@ module WikiToolbarHelper
   end
 
   # Renders the wiki toolbar around the textarea returned by the block. The
-  # textarea must be rendered with the options returned by
-  # #wiki_textarea_options.
-  def wiki_toolbar(field_id, preview_url: preview_text_path, &)
+  # toolbar provides the formatter's editing behaviors; with toolbar: false,
+  # only those behaviors and keyboard shortcuts are enabled, without buttons,
+  # menus or preview. The textarea must be rendered with the options returned
+  # by #wiki_textarea_options.
+  def wiki_toolbar(field_id, preview_url: preview_text_path, toolbar: true, &)
     field = capture(&)
     unless Redmine::WikiToolbar.buttons(Setting.text_formatting)
+      return field unless toolbar
+
       # Text formatters that don't use the toolbar can provide their own editor
-      return field + wikitoolbar_for(field_id, preview_url).to_s
+      helper = Redmine::WikiFormatting.helper_for(Setting.text_formatting)
+      editor =
+        if helper.method_defined?(:wikitoolbar_for) &&
+           ![Redmine::WikiToolbar::Helper, Redmine::WikiFormatting::NullFormatter::Helper].include?(
+             helper.instance_method(:wikitoolbar_for).owner
+           )
+          wikitoolbar_for(field_id, preview_url)
+        end
+      return safe_join([field, editor].compact)
     end
 
-    heads_for_wiki_formatter
-    render(partial: 'wiki_toolbar/toolbar', locals: {field_id: field_id, field: field, preview_url: preview_url})
+    heads_for_wiki_formatter if toolbar
+    render(partial: 'wiki_toolbar/toolbar',
+           locals: {field_id: field_id, field: field, preview_url: preview_url, toolbar: toolbar})
   end
 
   # Returns the data attributes of a toolbar button
@@ -61,11 +74,20 @@ module WikiToolbarHelper
     data
   end
 
+  # Returns the SVG sprite icon for the given toolbar button, or nil if none
+  def wiki_toolbar_button_icon(name)
+    return unless Redmine::WikiToolbar::LABELS.key?(name) && name != 'pre'
+
+    sprite_icon("wiki-toolbar-#{name}", size: 16)
+  end
+
   # Adds the CSS class and the data attributes used by the wiki textareas
-  def wiki_textarea_options(options)
-    options.merge(
-      class: ['wiki-edit', options[:class]].compact.join(' ').split.uniq.join(' '),
-      data: wiki_textarea_stimulus_attributes.merge(wiki_toolbar_target: 'field').merge(options[:data] || {})
+  def wiki_textarea_options(options = {})
+    data = (options[:data] || {}).dup
+    data[:wiki_toolbar_target] ||= 'field' if Redmine::WikiToolbar.buttons(Setting.text_formatting)
+    merged = options.merge(
+      class: ['wiki-edit', options[:class]].compact.join(' ').split.uniq.join(' ')
     )
+    data.empty? ? merged.except(:data) : merged.merge(data: data)
   end
 end

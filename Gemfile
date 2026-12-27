@@ -10,17 +10,17 @@ gem "actionpack-xml_parser"
 gem 'roadie-rails', '~> 3.4.0'
 gem 'marcel'
 gem 'mail', '~> 2.9.0'
-gem 'nokogiri', '~> 1.19.7'
+gem 'nokogiri', '~> 1.20.0'
 gem 'i18n', '~> 1.15.2'
 # Loaded on demand by lib/redmine/export/pdf/itcpdf.rb, keep `require: false`
 gem 'rbpdf', '~> 1.21.4', require: false
 gem 'addressable'
-gem 'zip_kit', '~> 6.4.1'
+gem 'zip_kit', '~> 6.5.0'
 gem 'propshaft', '~> 1.3.0'
 gem 'rack', '>= 3.1.3'
 gem "stimulus-rails", "~> 1.3"
 gem "importmap-rails", "~> 2.0"
-gem 'commonmarker', '~> 2.10.0'
+gem 'commonmarker', '~> 3.1.0'
 gem 'doorkeeper', '~> 5.9.6'
 gem "bcrypt", require: false
 gem "doorkeeper-i18n", "~> 5.2"
@@ -98,6 +98,7 @@ end
 
 group :development, :test do
   gem 'debug'
+  gem 'fiddle', platforms: [:mingw, :x64_mingw, :mswin]
 end
 
 group :development do
@@ -117,7 +118,7 @@ group :test do
   gem "capybara", ">= 3.39"
   gem 'selenium-webdriver', '>= 4.11.0'
   # RuboCop
-  gem 'rubocop', '~> 1.92.1', require: false
+  gem 'rubocop', '~> 1.93.0', require: false
   gem 'rubocop-performance', '~> 1.27.0', require: false
   gem 'rubocop-rails', '~> 2.38.0', require: false
   gem 'bundle-audit', require: false

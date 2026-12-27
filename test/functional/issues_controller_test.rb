@@ -3098,6 +3098,40 @@ class IssuesControllerTest < Redmine::ControllerTest
     assert_select "div.attribute.cf_#{full_field.id} div.value div.wiki", 1
   end
 
+  def test_new_should_render_half_width_full_text_custom_field_in_a_form_field
+    field =
+      IssueCustomField.
+        create!(
+          :name => 'Half width field', :field_format => 'text',
+          :tracker_ids => [1], :is_for_all => true, :text_formatting => 'full'
+        )
+    @request.session[:user_id] = 2
+    with_settings :text_formatting => 'common_mark' do
+      get(:new, :params => {:project_id => 1, :tracker_id => 1})
+    end
+    assert_response :success
+
+    # The wiki toolbar block can't be rendered inside a paragraph
+    assert_select "div.splitcontent div.form-field" do
+      assert_select "label[for=issue_custom_field_values_#{field.id}]"
+      assert_select "div.jstBlock textarea#issue_custom_field_values_#{field.id}"
+    end
+  end
+
+  def test_edit_should_render_full_text_time_entry_custom_field_in_a_form_field
+    field = TimeEntryCustomField.create!(:name => 'Long text', :field_format => 'text', :text_formatting => 'full')
+    @request.session[:user_id] = 2
+    with_settings :text_formatting => 'common_mark' do
+      get(:edit, :params => {:id => 1})
+    end
+    assert_response :success
+
+    assert_select "div.form-field" do
+      assert_select "label[for=time_entry_custom_field_values_#{field.id}]"
+      assert_select "div.jstBlock textarea#time_entry_custom_field_values_#{field.id}"
+    end
+  end
+
   def test_show_with_multi_user_custom_field
     field =
       IssueCustomField.
@@ -4914,12 +4948,12 @@ class IssuesControllerTest < Redmine::ControllerTest
     assert_equal '', issue.custom_field_value(cf2)
   end
 
-  def test_create_should_ignore_unallowed_trackers
+  def test_create_should_reject_unallowed_trackers
     role = Role.find(1)
     role.set_permission_trackers :add_issues, [3]
     role.save!
     @request.session[:user_id] = 2
-    issue = new_record(Issue) do
+    assert_no_difference 'Issue.count' do
       post(
         :create,
         :params => {
@@ -4931,9 +4965,9 @@ class IssuesControllerTest < Redmine::ControllerTest
           }
         }
       )
-      assert_response :found
     end
-    assert_equal 3, issue.tracker_id
+    assert_response :success
+    assert_select_error /Tracker is not included in the list/
   end
 
   def test_post_create_with_watchers

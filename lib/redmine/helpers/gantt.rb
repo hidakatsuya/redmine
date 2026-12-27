@@ -202,6 +202,12 @@ module Redmine
         @issues_by_project[project] || []
       end
 
+      # Returns the issues that belong to +project+, grouped by parent_id
+      def project_issues_by_parent_id(project)
+        @project_issues_by_parent_id ||= {}
+        @project_issues_by_parent_id[project] ||= project_issues(project).group_by(&:parent_id)
+      end
+
       # Returns the distinct versions of the issues that belong to +project+
       def project_versions(project)
         @project_versions ||= {}
@@ -394,8 +400,8 @@ module Redmine
       def line_for_version(version, options)
         # Skip versions that don't have a start_date
         if version.is_a?(Version) && version.due_date && version.start_date
-          label = "#{h(version)} #{h(version.visible_fixed_issues.completed_percent.to_f.round)}%"
-          label = h("#{version.project} -") + label unless @project && @project == version.project
+          label = "#{version} #{version.visible_fixed_issues.completed_percent.to_f.round}%"
+          label = "#{version.project} -" + label unless @project && @project == version.project
           line(version.start_date, version.due_date,
                version.visible_fixed_issues.completed_percent,
                true, label, options, version)
@@ -769,13 +775,23 @@ module Redmine
       end
 
       def calc_progress_date(start_date, end_date, progress)
-        start_date + (end_date - start_date + 1) * (progress / 100.0)
+        start_date.to_datetime + (end_date - start_date + 1) * (progress / 100.0)
       end
 
       # Singleton class method is public
       class << self
         def sort_issues!(issues)
-          issues.sort_by! {|issue| sort_issue_logic(issue)}
+          by_id = load_issues_with_ancestors(issues)
+          julian_date = Date.new
+          issues.sort_by! do |issue|
+            keys = []
+            current_issue = issue
+            while current_issue
+              keys.unshift([current_issue.start_date || julian_date, current_issue.id])
+              current_issue = current_issue.parent_id && by_id[current_issue.parent_id]
+            end
+            keys
+          end
         end
 
         def sort_issue_logic(issue)
@@ -791,6 +807,23 @@ module Redmine
 
         def sort_versions!(versions)
           versions.sort!
+        end
+
+        private
+
+        def load_issues_with_ancestors(issues)
+          by_id = issues.index_by(&:id)
+          tried = Set.new(by_id.keys)
+          loop do
+            missing = by_id.values.filter_map(&:parent_id).uniq.reject {|id| tried.include?(id)}
+            break if missing.empty?
+
+            tried.merge(missing)
+            # Use where(id: ...) instead of find_each so ActiveRecord's query cache
+            # can reuse the result across versions and rendering passes.
+            by_id.merge!(Issue.where(:id => missing).index_by(&:id))
+          end
+          by_id
         end
       end
 
@@ -866,7 +899,7 @@ module Redmine
             if object.leaf?
               false
             else
-              children = object.children & project_issues(object.project)
+              children = project_issues_by_parent_id(object.project)[object.id] || []
               fixed_version_id = object.fixed_version_id
               children.any? {|child| child.fixed_version_id == fixed_version_id}
             end
@@ -1154,7 +1187,12 @@ module Redmine
       # Escape the passed string as a text argument in a draw rule for
       # mini_magick. Note that the returned string is not shell-safe on its own.
       def magick_text(str)
-        "'#{str.to_s.gsub(/['\\]/, '\\\\\0')}'"
+        text = "'#{str.to_s.gsub(/['\\]/, '\\\\\0')}'"
+        # With ImageMagick 7, MiniMagick runs the `magick` command, which
+        # interprets backslash and percent escapes in the -draw argument before
+        # parsing it as MVG. Escape them so that the text is drawn as is.
+        text = text.gsub(/[\\%]/, '\\' => '\\\\', '%' => '%%') if MiniMagick.imagemagick7?
+        text
       end
     end
   end

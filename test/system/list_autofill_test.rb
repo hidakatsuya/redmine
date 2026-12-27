@@ -348,4 +348,120 @@ class ListAutofillSystemTest < ApplicationSystemTestCase
       end
     end
   end
+
+  def test_autofill_in_full_text_custom_field_without_toolbar
+    field = UserCustomField.create!(:name => 'Long text', :field_format => 'text',
+                                    :text_formatting => 'full', :editable => true)
+    with_settings :text_formatting => 'common_mark' do
+      visit '/my/account'
+
+      # Wiki toolbar without its buttons and preview inside div.form-field
+      within("div.form-field div.jstBlock:has(#user_custom_field_values_#{field.id})") do
+        assert_selector "div.jstEditor #user_custom_field_values_#{field.id}"
+        assert_no_selector '.jstTabs'
+        textarea = find("#user_custom_field_values_#{field.id}")
+        textarea.send_keys('* First item', :enter)
+        assert_equal("* First item\n* ", textarea.value)
+      end
+    end
+  end
+
+  def test_autofill_preserves_undo_and_redo_history
+    with_settings :text_formatting => 'common_mark' do
+      visit '/projects/ecookbook/issues/new'
+
+      textarea = find('#issue_description')
+      textarea.send_keys('* item one', :enter, 'item two')
+      assert_equal "* item one\n* item two", textarea.value
+
+      10.times { textarea.send_keys([modifier_key, 'z']) }
+      assert_equal '', textarea.value
+
+      10.times { textarea.send_keys([modifier_key, :shift, 'z']) }
+      assert_equal "* item one\n* item two", textarea.value
+    end
+  end
+
+  def test_remove_list_marker_is_undoable
+    with_settings :text_formatting => 'common_mark' do
+      visit '/projects/ecookbook/issues/new'
+
+      textarea = find('#issue_description')
+      textarea.send_keys('* item one', :enter, :enter)
+      assert_equal "* item one\n", textarea.value
+
+      textarea.send_keys([modifier_key, 'z'])
+      assert_equal "* item one\n* ", textarea.value
+    end
+  end
+
+  def test_remove_list_marker_keeps_selection_collapsed
+    with_settings :text_formatting => 'common_mark' do
+      visit '/projects/ecookbook/issues/new'
+
+      textarea = find('#issue_description')
+      textarea.send_keys('* item one', :enter)
+      assert_equal "* item one\n* ", textarea.value
+
+      page.execute_script(<<~JS, textarea)
+        const el = arguments[0]
+        window._nonCollapsedSelection = false
+        const orig = el.setSelectionRange.bind(el)
+        el.setSelectionRange = function(start, end, ...rest) {
+          if (start !== end) window._nonCollapsedSelection = true
+          return orig(start, end, ...rest)
+        }
+      JS
+
+      textarea.send_keys(:enter)
+      assert_equal "* item one\n", textarea.value
+      assert_equal false, page.evaluate_script('window._nonCollapsedSelection')
+    end
+  end
+
+  def test_autofill_scrolls_caret_into_view
+    with_settings :text_formatting => 'common_mark' do
+      visit '/projects/ecookbook/issues/new'
+
+      textarea = find('#issue_description')
+      lines = (1..30).map { |i| "* item #{i}" }.join("\n")
+      page.execute_script(<<~JS, textarea, lines)
+        const el = arguments[0]
+        el.value = arguments[1]
+        el.focus()
+        el.setSelectionRange(el.value.length, el.value.length)
+        el.scrollTop = el.scrollHeight
+      JS
+
+      scroll_before = page.evaluate_script('arguments[0].scrollTop', textarea)
+      assert_operator scroll_before, :>, 0
+
+      textarea.send_keys(:enter)
+      assert_equal "#{lines}\n* ", textarea.value
+
+      scroll_after = page.evaluate_script('arguments[0].scrollTop', textarea)
+      assert_operator scroll_after, :>, scroll_before
+    end
+  end
+
+  def test_autofill_falls_back_when_exec_command_is_unavailable
+    with_settings :text_formatting => 'common_mark' do
+      visit '/projects/ecookbook/issues/new'
+
+      page.execute_script('document.execCommand = undefined')
+
+      textarea = find('#issue_description')
+      textarea.send_keys('* item one', :enter)
+      assert_equal "* item one\n* ", textarea.value
+
+      textarea.send_keys(:enter)
+      assert_equal "* item one\n", textarea.value
+    end
+  end
+
+  private
+
+  def modifier_key
+    osx? ? :command : :control
+  end
 end

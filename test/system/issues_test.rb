@@ -381,6 +381,19 @@ class IssuesSystemTest < ApplicationSystemTestCase
     assert page.first('#sidebar').has_content?(user.name)
   end
 
+  def test_context_menu_submenu_should_not_overflow_the_top_of_the_viewport
+    log_user('jsmith', 'jsmith')
+    page.current_window.resize_to(1024, 600)
+    visit '/issues'
+    # The menu does not fit below the click and is displayed above it
+    first('table.issues tr.issue td.updated_on').right_click
+    folder = find('#context-menu.reverse-y li.folder', text: 'Priority')
+    folder.hover
+    assert_operator page.evaluate_script('arguments[0].getBoundingClientRect().top', folder.find('ul')), :>=, 0
+  ensure
+    page.current_window.resize_to(1024, 900)
+  end
+
   def test_watch_issue_via_context_menu
     log_user('jsmith', 'jsmith')
     visit '/issues'
@@ -617,6 +630,29 @@ class IssuesSystemTest < ApplicationSystemTestCase
     end
   end
 
+  def test_collapse_and_expand_all_issue_groups
+    log_user('admin', 'admin')
+    visit '/projects/ecookbook/issues?set_filter=1&group_by=tracker'
+    assert page.has_css?('tr.group', minimum: 2)
+
+    group = first('tr.group')
+    group.hover
+    group.find('a.toggle-all').click
+    assert page.has_no_css?('tr.issue')
+    assert page.has_no_css?('tr.group .expander.icon-expanded')
+    all('tr.group .expander use', visible: :all).each do |icon|
+      assert icon[:href].end_with?('#icon--angle-right')
+    end
+
+    group.hover
+    group.find('a.toggle-all').click
+    assert page.has_css?('tr.issue')
+    assert page.has_no_css?('tr.group .expander.icon-collapsed')
+    all('tr.group .expander use', visible: :all).each do |icon|
+      assert icon[:href].end_with?('#icon--angle-down')
+    end
+  end
+
   def test_update_journal_notes_with_preview
     log_user('admin', 'admin')
 
@@ -678,19 +714,19 @@ class IssuesSystemTest < ApplicationSystemTestCase
     page.find('#relations .contextual a').click
     page.fill_in 'relation[issue_to_id]', :with => 'issue'
 
-    within('ul.ui-autocomplete') do
+    within('.autocomplete-listbox') do
       assert page.has_text? 'Bug #12: Closed issue on a locked version'
       assert page.has_text? 'Bug #11: Closed issue on a closed version'
 
-      first('li.ui-menu-item').click
+      first('[role="option"]').click
     end
     assert_equal '12, ', find('#relation_issue_to_id').value
 
     find('#relation_issue_to_id').click.send_keys('issue due')
-    within('ul.ui-autocomplete') do
+    within('.autocomplete-listbox') do
       assert page.has_text? 'Bug #7: Issue due today'
 
-      find('li.ui-menu-item').click
+      find('[role="option"]').click
     end
     assert_equal '12, 7, ', find('#relation_issue_to_id').value
 
@@ -700,6 +736,23 @@ class IssuesSystemTest < ApplicationSystemTestCase
       assert page.has_text? 'Related to Bug #12'
       assert page.has_text? 'Related to Bug #7'
     end
+  end
+
+  def test_edit_should_allow_selecting_relation_from_autocomplete_with_keyboard
+    log_user('admin', 'admin')
+
+    visit '/issues/1'
+    page.find('#relations .contextual a').click
+    field = page.find('#relation_issue_to_id')
+    field.fill_in :with => 'issue due'
+    assert page.has_css?('.autocomplete-listbox [role="option"]', :text => 'Bug #7: Issue due today')
+
+    field.send_keys :down
+    assert_equal 'true', field['aria-expanded']
+    assert page.has_css?('.autocomplete-listbox [aria-selected="true"]', :text => 'Bug #7: Issue due today')
+    field.send_keys :enter
+    assert page.has_no_css?('.autocomplete-listbox [role="option"]', :visible => true)
+    assert_equal '7, ', field.value
   end
 
   def test_update_issue_form_should_include_time_entry_form_only_for_users_with_permission
@@ -789,5 +842,22 @@ class IssuesSystemTest < ApplicationSystemTestCase
       assert page.has_css?('strong', text: 'custom field')
       assert page.has_content?('Previewing custom field text')
     end
+  end
+
+  def test_csv_export_options_dialog
+    log_user('jsmith', 'jsmith')
+    visit '/projects/ecookbook/issues'
+
+    click_on 'CSV'
+    within 'dialog.modal[open]' do
+      assert_selector '.modal-title', text: 'CSV export options'
+      click_on 'Cancel'
+    end
+    assert_no_selector 'dialog.modal[open]'
+
+    click_on 'CSV'
+    assert_selector 'dialog.modal[open]'
+    send_keys :escape
+    assert_no_selector 'dialog.modal[open]'
   end
 end

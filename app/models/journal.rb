@@ -162,8 +162,9 @@ class Journal < ApplicationRecord
     end
   end
 
-  def visible?(*)
-    journalized.visible?(*)
+  def visible?(user=User.current, ...)
+    journalized.visible?(user, ...) &&
+      (!private_notes? || user_id == user.id || user.allowed_to?(:view_private_notes, project))
   end
 
   def attachments_visible?
@@ -354,25 +355,8 @@ class Journal < ApplicationRecord
   end
 
   def add_watcher
-    if user.is_a?(User) &&
-       user.pref.auto_watch_on?('issue_contributed_to') &&
-       valid_watcher?(user)
-      journalized.set_watcher(user, true)
-    end
-
-    assignee = journalized.assigned_to
-    if assignee.is_a?(User) &&
-       assignee.pref.auto_watch_on?('issue_assigned_to_me') &&
-       valid_watcher?(assignee)
-      journalized.set_watcher(assignee, true)
-    end
-  end
-
-  def valid_watcher?(user)
-    user.active? &&
-      user.allowed_to?(:add_issue_watchers, journalized.project) &&
-      journalized.valid_watcher?(user) &&
-      !journalized.watched_by?(user)
+    journalized.auto_watch(user, 'issue_contributed_to')
+    journalized.auto_watch(journalized.assigned_to, 'issue_assigned_to_me')
   end
 
   def send_notification

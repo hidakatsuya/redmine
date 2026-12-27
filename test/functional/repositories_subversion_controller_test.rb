@@ -254,6 +254,22 @@ class RepositoriesSubversionControllerTest < Redmine::RepositoryControllerTest
       end
     end
 
+    def test_entry_should_show_other_for_markup_if_too_big
+      with_settings :file_max_size_displayed => 0 do
+        get(
+          :entry,
+          :params => {
+            :id => PRJ_ID,
+            :repository_id => @repository.id,
+            :path => repository_path_hash(['subversion_test', 'folder', 'subfolder', 'testfile.md'])[:param]
+          }
+        )
+        assert_response :success
+        assert_select 'div.wiki', 0
+        assert_select 'p.nodata'
+      end
+    end
+
     def test_entry_should_display_images
       get(
         :entry,
@@ -280,7 +296,7 @@ class RepositoriesSubversionControllerTest < Redmine::RepositoryControllerTest
       assert_select 'audio[src=?]', "/projects/subproject1/repository/#{@repository.id}/raw/subversion_test/folder/subfolder/chords.mp3"
     end
 
-    def text_entry_should_preview_markdown
+    def test_entry_should_preview_markdown
       get(
         :entry,
         :params => {
@@ -290,10 +306,10 @@ class RepositoriesSubversionControllerTest < Redmine::RepositoryControllerTest
         }
       )
       assert_response :success
-      assert_select 'div.wiki', :html => "<h1>Header 1</h1>\n\n<h2>Header 2</h2>\n\n<h3>Header 3</h3>"
+      assert_select 'div.wiki', :html => "<h1>Header 1</h1>\n<h2>Header 2</h2>\n<h3>Header 3</h3>"
     end
 
-    def text_entry_should_preview_textile
+    def test_entry_should_preview_textile
       get(
         :entry,
         :params => {
@@ -372,6 +388,22 @@ class RepositoriesSubversionControllerTest < Redmine::RepositoryControllerTest
           :id => PRJ_ID,
           :repository_id => @repository.id,
           :path => repository_path_hash(['subversion_test', 'foo.js'])[:param]
+        }
+      )
+      assert_response :success
+      assert_equal 'text/plain', @response.media_type
+      assert_match /attachment/, @response.headers['Content-Disposition']
+
+      # The test repository does not have .mjs files
+      entry = Redmine::Scm::Adapters::Entry.new(:name => 'foo.mjs', :path => 'subversion_test/foo.mjs', :kind => 'file')
+      Repository::Subversion.any_instance.stubs(:entry).returns(entry)
+      Repository::Subversion.any_instance.stubs(:cat).returns('export default 1;')
+      get(
+        :raw,
+        :params => {
+          :id => PRJ_ID,
+          :repository_id => @repository.id,
+          :path => repository_path_hash(['subversion_test', 'foo.mjs'])[:param]
         }
       )
       assert_response :success

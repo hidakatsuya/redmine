@@ -398,10 +398,48 @@ body.has-main-menu #header {
 #login-form a.lost_password {float:inline-end; font-weight:normal;}
 #login-form h3 {text-align: center;}
 
-div.modal { border-radius:5px; background:var(--oc-white); z-index:50; padding:4px;}
-div.modal h3.title {display:none;}
-div.modal p.buttons {margin-block-end: 0;}
-div.modal .box p {margin-block: 0.3em; margin-inline: 0;}
+.modal { border-radius:5px; background:var(--oc-white); z-index:50; padding:4px;}
+.modal h3.title {display:none;}
+.modal p.buttons {margin-block-end: 0;}
+.modal .box p {margin-block: 0.3em; margin-inline: 0;}
+dialog.modal {
+  border: 1px solid var(--oc-gray-4);
+  color: inherit;
+}
+dialog.modal::backdrop {
+  background: var(--oc-black);
+  opacity: 70%;
+}
+dialog.modal .modal-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  padding-block: 0.4em;
+  padding-inline: 1em;
+  border: 1px solid var(--oc-gray-3);
+  border-radius: 3px;
+  background: var(--oc-gray-2);
+  font-weight: bold;
+}
+dialog.modal .modal-title {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+dialog.modal .modal-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 20px;
+  block-size: 20px;
+  padding: 0;
+  border: 1px solid var(--oc-gray-4);
+  border-radius: 3px;
+  background: var(--oc-gray-1);
+  cursor: pointer;
+}
+dialog.modal .modal-content {padding-block: 0.5em; padding-inline: 1em;}
 
 .clear:after{ content: "."; display: block; block-size: 0; clear: both; visibility: hidden; }
 
@@ -1077,7 +1115,7 @@ div#activity dt {
   width: 100%; /* Prevents border from disappearing due to inline-flex shrinking */
   box-sizing: border-box;
   display: flex;
-  align-items: flex-end;
+  align-items: flex-start;
 }
 div#activity dl dt:first-child {
   border: 0px;
@@ -1104,7 +1142,7 @@ div#search-results-counts  li {
 div#roadmap .related-issues { margin-block-end: 1em; }
 div#roadmap .related-issues td.checkbox { display: none; }
 div#roadmap .related-issues td.assigned_to { inline-size: 1px; white-space: nowrap; padding: 0; }
-div#roadmap .related-issues td.assigned_to img { padding-inline: 4px;}
+div#roadmap .related-issues td.assigned_to .avatar { margin-inline: 4px;}
 div#roadmap .wiki h1:first-child { display: none; }
 div#roadmap .wiki h1 { font-size: 120%; }
 div#roadmap .wiki h2 { font-size: 110%; }
@@ -1202,8 +1240,7 @@ ul.projects div.description ul li {list-style-type:initial;}
   font-family: var(--fonts-main);
   font-weight: bold;
   font-size: 1rem;
-  margin-block: 0 10px;
-  margin-inline: 0;
+  margin: 0;
   /* @ToDo: Remove below lines when legacy icon styles are removed */
   background-image: none;
   padding-inline-start: 0;
@@ -1214,7 +1251,6 @@ ul.projects div.description ul li {list-style-type:initial;}
 }
 #projects-index ul.projects div.root .icon-bookmarked-project svg, #projects-index ul.projects div.root .my-project svg {
   stroke-width: 2;
-  margin-block-end: 10px;
 }
 #projects-index ul.projects div.description {
   padding-block-start: 0.5em;
@@ -1260,7 +1296,7 @@ select.expandable {vertical-align:top;}
 
 textarea#custom_field_possible_values {inline-size: 95%; resize: vertical;}
 textarea#custom_field_default_value {inline-size: 95%; resize: vertical;}
-.sort-handle { cursor: move; }
+.sort-handle { cursor: move; touch-action: none; }
 
 input#content_comments {inline-size: 99%}
 
@@ -1379,7 +1415,7 @@ label.block {
   color: var(--oc-red-9);
 }
 
-.tabular label.error + *:not(#issue_description_and_toolbar), .tabular label.error + div#issue_description_and_toolbar div.jstBlock {
+.tabular label.error + *:not(#issue_description_and_toolbar), .tabular label.error + div#issue_description_and_toolbar div.wiki-toolbar {
   border: 1px solid var(--oc-red-9);
 }
 
@@ -1393,15 +1429,15 @@ label.no-css {
 input#time_entry_comments { inline-size: 90%;}
 input#months { inline-size: 46px; }
 
-.jstBlock .jstTabs, .jstBlock .wiki-preview { inline-size: 99%; }
+.wiki-toolbar .wiki-toolbar-tabs, .wiki-toolbar .wiki-preview { inline-size: 99%; }
 
-.jstBlock .jstTabs { padding-inline-end: 6px; }
-.jstBlock .wiki-preview { padding: 2px; }
-.jstBlock .wiki-preview > p:first-child { padding-block-start: 0 !important; margin-block-start: 0 !important;}
-.jstBlock .wiki-preview > p:last-child { padding-block-end: 0 !important; margin-block-end: 0 !important;}
+.wiki-toolbar .wiki-toolbar-tabs { padding-inline-end: 6px; }
+.wiki-toolbar .wiki-preview { padding: 2px; }
+.wiki-toolbar .wiki-preview > p:first-child { padding-block-start: 0 !important; margin-block-start: 0 !important;}
+.wiki-toolbar .wiki-preview > p:last-child { padding-block-end: 0 !important; margin-block-end: 0 !important;}
 
-.tabular .wiki-preview, .tabular .jstTabs {inline-size: 95%;}
-.tabular.settings .wiki-preview, .tabular.settings .jstTabs { inline-size: 99%; }
+.tabular .wiki-preview, .tabular .wiki-toolbar-tabs {inline-size: 95%;}
+.tabular.settings .wiki-preview, .tabular.settings .wiki-toolbar-tabs { inline-size: 99%; }
 .tabular.settings .wiki-preview p {padding-inline-start: 0 !important}
 .tabular .wiki-preview p {
   min-block-size: initial;
@@ -1410,7 +1446,7 @@ input#months { inline-size: 46px; }
 
 .tabular.settings p, .tabular.settings div.form-field { padding-inline-start: 300px; font-size: 93%; }
 .tabular.settings label{ margin-inline-start: -300px; inline-size: 295px; }
-.tabular.settings textarea, .tabular.settings .wiki-preview, .tabular.settings .jstTabs { inline-size: 99%; }
+.tabular.settings textarea, .tabular.settings .wiki-preview, .tabular.settings .wiki-toolbar-tabs { inline-size: 99%; }
 
 .settings.enabled_scm table {width:100%}
 .settings.enabled_scm td.scm_name{ font-weight: bold; }
@@ -1420,6 +1456,7 @@ fieldset#notified_events .parent { padding-inline-start: 20px; }
 
 span.required {color: var(--oc-red-9);}
 .summary {font-style: italic;}
+p.author, p > span.author {color: var(--color-text-muted);}
 
 .check_box_group {
   display:block;
@@ -1449,12 +1486,11 @@ span.required {color: var(--oc-red-9);}
 .attachments_fields .icon-attachment, #existing-attachments .icon-attachment {background-image: none; padding-inline-start: 0}
 .attachments_fields input.filename, #existing-attachments .filename {border: 0; inline-size: 250px; color: var(--oc-gray-7); background-color: inherit; }
 .tabular input.filename {max-inline-size: 75% !important;}
-.attachments_fields div.ui-progressbar {
+.attachments_fields progress {
   inline-size: 100px;
   block-size: 14px;
   margin-block: 2px -5px;
   margin-inline: 8px 0;
-  display: inline-block;
 }
 .attachments_fields input.filename {
   block-size: 1.8em;
@@ -1505,6 +1541,27 @@ input.autocomplete {
 }
 input.autocomplete.ajax-loading {
   background-image: url(/loading.gif);
+}
+.autocomplete-listbox {
+  position: absolute;
+  z-index: 100;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: var(--oc-white);
+  border: 1px solid var(--oc-gray-4);
+  border-radius: 2px;
+  cursor: pointer;
+}
+.autocomplete-listbox [role="option"] {
+  padding-block: 4px;
+  padding-inline: 8px;
+  max-inline-size: 500px;
+}
+.autocomplete-listbox [aria-selected="true"] {
+  background: var(--oc-blue-7);
+  color: var(--oc-white);
 }
 
 .role-visibility {padding-inline-start: 2em;}
@@ -1769,12 +1826,6 @@ table.cal div.tooltip:hover span.tip {
   inset-block-start: 25px;
 }
 
-img.ui-datepicker-trigger {
-  cursor: pointer;
-  vertical-align: middle;
-  margin-inline-start: 4px;
-}
-
 /***** Documents *****/
 
 #document-list .document-group {
@@ -1841,6 +1892,17 @@ p.progress-info {clear: inline-start; font-size: 0.8rem; margin-block-start: -4p
 
 .version-overview table.progress {inline-size: 40em;}
 .version-overview table.progress td { block-size: 1.2em; }
+
+progress {
+  appearance: none;
+  border: 1px solid var(--oc-gray-3);
+  border-radius: 3px;
+  background-color: var(--oc-white);
+  overflow: hidden;
+}
+progress::-webkit-progress-bar {background-color: var(--oc-white);}
+progress::-webkit-progress-value {background-color: var(--oc-gray-2);}
+progress::-moz-progress-bar {background-color: var(--oc-gray-2);}
 
 /***** Tabs *****/
 #content .tabs {block-size: 2.6em; margin-block-end: 1.2em; position: relative; overflow: hidden;}
@@ -2000,6 +2062,11 @@ div.wiki li>ul, div.wiki li>ol {margin-block-end: 0;}
 
 div.wiki div.pre-wrapper {
   position: relative;
+  display: flow-root; /* Do not overlap a floating TOC */
+  margin-block: 1em;
+}
+div.wiki div.pre-wrapper > pre {
+  margin-block: 0;
 }
 
 /* Hide Mermaid code blocks until they are rendered so that their source does not flash.
@@ -2107,7 +2174,7 @@ div.wiki .task-list input.task-list-item-checkbox {
   padding-block: 15px 0;
   padding-inline: 0;
 }
-.dragging .block-receiver {
+.sortable-dragging .block-receiver {
   border:1px dashed var(--oc-gray-6);
   margin-block-end: 20px;
 }
@@ -2232,12 +2299,17 @@ div.wiki .task-list input.task-list-item-checkbox {
 }
 
 /***** Tooltips *****/
-.ui-tooltip {
+.hover-tooltip {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  overflow: visible;
+  max-inline-size: 300px;
+  padding: 8px;
   background: var(--oc-black);
   color: var(--oc-white);
   border-radius: 3px;
   border: 0;
-  box-shadow: none;
   white-space: pre-wrap;
   pointer-events: none;
 }
@@ -2348,10 +2420,28 @@ span.icon-checked:has(:not(a svg.icon-svg)) svg.icon-svg {
 }
 
 .sort-handle.ajax-loading { background-image: url(/loading.gif); }
-tr.ui-sortable-helper { border:1px solid var(--oc-gray-4); }
+.sortable-dragging { cursor: move; user-select: none; }
+.sortable-item-dragging {
+  position: relative;
+  z-index: 100;
+  pointer-events: none;
+  background-color: var(--oc-white);
+  outline: 1px solid var(--oc-gray-4);
+  box-shadow: 0 2px 6px rgba(var(--oc-black-rgb), 0.15);
+}
 svg.svg-loader {
   animation: spin 1s linear infinite;
   transform-origin: center;
+}
+
+.highlight-fade {
+  animation: highlight-fade 0.4s ease-in-out;
+}
+
+@keyframes highlight-fade {
+  from {
+    background-color: var(--oc-yellow-2);
+  }
 }
 
 @keyframes spin {
@@ -2411,7 +2501,8 @@ h2 img { vertical-align:middle; }
 }
 .sample-data tr:first-child td {font-weight:bold; text-align:center;}
 
-.ui-progressbar {position: relative;}
+#import-progress {position: relative;}
+#import-progress progress {inline-size: 100%; block-size: 2em;}
 #progress-label {
 position: absolute; inset-inline-start: 50%; inset-block-start: 4px;
 font-weight: bold;
@@ -2598,6 +2689,9 @@ div.news .reaction {
   font-size: 0.9em;
   margin-inline-start: 10px;
 }
+:is(div.news, #block-news) span.summary {
+  color: var(--color-text-muted);
+}
 #news-list article.news-article {
   padding-block-start: 10px;
 }
@@ -2611,29 +2705,9 @@ div.news .reaction {
 #news-list article.news-article header p.author {
   margin-block-start: 2px;
   margin-block-end: 2px;
-  color: var(--color-text-muted);
 }
 #news-list article.news-article .wiki > p:first-child {
   margin-block-start: 2px;
-}
-
-/* Custom JQuery styles */
-.ui-autocomplete, .ui-menu {
-  border-radius: 2px;
-  border: 1px solid var(--oc-gray-4);
-}
-.ui-autocomplete .ui-menu-item > div, .ui-menu .ui-menu-item > div {
-  padding-block: 4px;
-  padding-inline: 8px;
-  max-inline-size: 500px;
-}
-.ui-state-active, .ui-widget-content .ui-state-active, .ui-widget-header .ui-state-active {
-  border-color: var(--oc-blue-7);
-  background: var(--oc-blue-7);
-}
-.ui-widget-overlay {
-    background: var(--oc-black);
-    opacity: 70%;
 }
 
 /* Custom tribute styles */
@@ -2763,7 +2837,7 @@ img {
   overflow-x: auto;
 }
 
-.pdf-full-view-link { margin: 0 0 0.5em; }
+.pdf-full-view-link, .image-full-view-link { margin: 0 0 0.5em; }
 
 /* tablesort */
 th[role=columnheader]:not(.no-sort) {

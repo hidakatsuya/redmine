@@ -995,7 +995,7 @@ module ApplicationHelper
       @current_section = 0
       # Output of macros whose headings are not sections of the page (eg. include)
       # is hidden while parsing sections so that it does not get edit links
-      hidden_macros = @hidden_macros = []
+      hidden_macros = @hidden_macros = {}
     end
 
     begin
@@ -1460,21 +1460,10 @@ module ApplicationHelper
         anchor = "#{anchor}-#{idx}"
       end
       @parsed_headings << [level, anchor, ERB::Util.html_escape_once(item)]
-      "<a name=\"#{anchor}\"></a>\n<h#{level} #{attrs}>#{content}" \
-        "<a href=\"##{anchor}\" class=\"wiki-anchor\">&para;</a></h#{level}>"
+      escaped_anchor = ERB::Util.html_escape(anchor)
+      "<a name=\"#{escaped_anchor}\"></a>\n<h#{level} #{attrs}>#{content}" \
+        "<a href=\"##{escaped_anchor}\" class=\"wiki-anchor\">&para;</a></h#{level}>"
     end
-  end
-
-  def wiki_textarea_stimulus_attributes
-    return {} if Setting.text_formatting.blank?
-
-    {
-      controller: 'list-autofill selection-indent table-paste',
-      action: 'beforeinput->list-autofill#handleBeforeInput keydown.tab->selection-indent#run keydown.shift+tab->selection-indent#run paste->table-paste#handlePaste',
-      list_autofill_text_formatting_param: Setting.text_formatting,
-      selection_indent_text_formatting_param: Setting.text_formatting,
-      table_paste_text_formatting_param: Setting.text_formatting
-    }
   end
 
   unless const_defined?(:MACROS_RE)
@@ -1513,8 +1502,18 @@ module ApplicationHelper
     macros
   end
 
+  HTML_TAG_RE = /<[^>"']*(?:(?:"[^"]*"|'[^']*')[^>"']*)*>/ unless const_defined?(:HTML_TAG_RE)
+
   # Executes and replaces macros in text
   def inject_macros(text, obj, macros, execute=true, options={})
+    if execute
+      # Macros in HTML tags (eg. in the title of a link) are not executed
+      # because their output would be inserted into attribute values
+      text.gsub!(HTML_TAG_RE) do |tag|
+        inject_macros(tag, obj, macros, false)
+        tag
+      end
+    end
     text.gsub!(MACRO_SUB_RE) do
       all, index = $1, $2.to_i
       orig = macros.delete(index)
@@ -1533,7 +1532,7 @@ module ApplicationHelper
     end
   end
 
-  HIDDEN_MACRO_RE = /\0(\d+)\0/ unless const_defined?(:HIDDEN_MACRO_RE)
+  HIDDEN_MACRO_RE = /\0\h+\0/ unless const_defined?(:HIDDEN_MACRO_RE)
 
   # Replaces the output of a macro with a placeholder while sections are parsed,
   # unless the headings it contains are sections of the page (eg. collapse)
@@ -1545,15 +1544,18 @@ module ApplicationHelper
 
     # The whole output is hidden, macros nested in this one don't need to be
     @hidden_macros = nil
-    hidden_macros << yield.to_str
-    "\0#{hidden_macros.size - 1}\0"
+    # A random placeholder cannot be written in the text to get the output
+    # of a hidden macro restored elsewhere
+    placeholder = "\0#{Redmine::Utils.random_hex(16)}\0"
+    hidden_macros[placeholder] = yield.to_str
+    placeholder
   ensure
     @hidden_macros = hidden_macros
   end
 
   # Puts back the output of the macros hidden by hide_macro_output
   def restore_hidden_macros(text, outputs)
-    text.gsub(HIDDEN_MACRO_RE) {outputs[$1.to_i] || $&}
+    text.gsub(HIDDEN_MACRO_RE) {|placeholder| outputs[placeholder] || placeholder}
   end
 
   TOC_RE = /<p>\{\{((<|&lt;)|(>|&gt;))?toc\}\}<\/p>/i unless const_defined?(:TOC_RE)
@@ -1582,7 +1584,7 @@ module ApplicationHelper
           elsif started
             out << '</li><li>'
           end
-          out << "<a href=\"##{anchor}\">#{item}</a>"
+          out << "<a href=\"##{ERB::Util.html_escape(anchor)}\">#{item}</a>"
           current = level
           started = true
         end
@@ -1753,39 +1755,22 @@ module ApplicationHelper
     nil
   end
 
+  # Deprecated: date fields use the browser's native date picker.
   def calendar_for(field_id)
-    include_calendar_headers_tags
-    javascript_tag(
-      "$(function() { $('##{field_id}').addClass('date').datepickerFallback(datepickerOptions); });"
+    Rails.application.deprecators[:redmine].warn(
+      'calendar_for is deprecated and will be removed in Redmine 8.0. ' \
+      'Date fields use the native date picker, so the call can be removed.'
     )
+    nil
   end
 
+  # Deprecated: date fields use the browser's native date picker.
   def include_calendar_headers_tags
-    unless @calendar_headers_tags_included
-      tags = ''.html_safe
-      @calendar_headers_tags_included = true
-      content_for :header_tags do
-        start_of_week = Setting.start_of_week
-        start_of_week = l(:general_first_day_of_week, :default => '1') if start_of_week.blank?
-        # Redmine uses 1..7 (monday..sunday) in settings and locales
-        # JQuery uses 0..6 (sunday..saturday), 7 needs to be changed to 0
-        start_of_week = start_of_week.to_i % 7
-        tags <<
-          javascript_tag(
-            "var datepickerOptions={dateFormat: 'yy-mm-dd', firstDay: #{start_of_week}, " \
-              "showOn: 'button', buttonImageOnly: true, buttonImage: '" +
-            asset_path('calendar.png') +
-              "', showButtonPanel: true, showWeek: true, showOtherMonths: true, " \
-              "selectOtherMonths: true, changeMonth: true, changeYear: true, " \
-              "beforeShow: beforeShowDatePicker};"
-          )
-        jquery_locale = l('jquery.locale', :default => current_language.to_s)
-        unless jquery_locale == 'en'
-          tags << javascript_include_tag("i18n/datepicker-#{jquery_locale}.js")
-        end
-        tags
-      end
-    end
+    Rails.application.deprecators[:redmine].warn(
+      'include_calendar_headers_tags is deprecated and will be removed in Redmine 8.0. ' \
+      'Date fields use the native date picker, so the call can be removed.'
+    )
+    nil
   end
 
   # Overrides Rails' stylesheet_link_tag with themes and plugins support.
@@ -1862,7 +1847,7 @@ module ApplicationHelper
   # Returns the javascript tags that are included in the html layout head
   def javascript_heads
     tags = javascript_include_tag(
-      'jquery-3.7.1-ui-1.13.3',
+      'jquery-3.7.1.min',
       'rails-ujs',
       'tribute-5.1.3.min'
     )

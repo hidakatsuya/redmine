@@ -625,13 +625,12 @@
     inset-inline-start: 20%;
   }
 
-  /* jquery ui dialogs */
-  .ui-dialog {
+  /* modal dialogs */
+  dialog.modal {
     max-inline-size: 98%;
-    margin: 1%;
   }
 
-  .ui-dialog .ui-dialog-content {
+  dialog.modal .modal-content {
     padding-inline: 0;
   }
 
@@ -701,7 +700,7 @@
     max-inline-size: 100%;
   }
 
-  .tabular input[type="checkbox"], .tabular input.date {
+  .tabular input[type="checkbox"], .tabular input[type="date"] {
     inline-size: auto;
     max-inline-size: 95%;
   }
